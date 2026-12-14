@@ -1,52 +1,24 @@
 name: build-test-deploy
 
-# Sequential pipeline: build → test → deploy.
+# Sequential pipeline: test → build + deploy.
 # A failure in any stage stops the next one (jobs.<x>.needs).
+#
+# jprq runs on acdn-server as a systemd service (jprq.service), not in k8s.
+# The deploy job builds the static server binary (same flags as the Dockerfile)
+# and pipes it over SSH to the forced-command deploy script there
+# (jprq-deploy.sh → /usr/local/sbin/jprq-deploy), which swaps it in, restarts
+# jprq and rolls back if /healthz does not answer.
 on:
   push:
     branches: [master]
   workflow_dispatch:
 
 env:
-  REGISTRY: ghcr.io
-  OWNER: musanna-soft
-  GITOPS_REPO: musanna-soft/k8s-gitops
+  DEPLOY_HOST: 79.108.120.78
+  DEPLOY_HOST_KEY: ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIMnTtzYrfzT9GPpuIsM/6lJo3T4fV3dGo9ZaUGyGDq6k
 
 jobs:
-  build:
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      packages: write
-    outputs:
-      tag: ${{ steps.meta.outputs.tag }}
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Image tag
-        id: meta
-        run: echo "tag=master-${GITHUB_SHA}" >> "$GITHUB_OUTPUT"
-
-      - uses: docker/setup-buildx-action@v3
-      - name: Login to ghcr
-        uses: docker/login-action@v3
-        with:
-          registry: ${{ env.REGISTRY }}
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Build & push jprq image
-        uses: docker/build-push-action@v6
-        with:
-          context: .
-          file: ./Dockerfile
-          push: true
-          tags: ${{ env.REGISTRY }}/${{ env.OWNER }}/jprq:${{ steps.meta.outputs.tag }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
-
   test:
-    needs: build
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -57,31 +29,28 @@ jobs:
         run: go test ./server/config/... ./server/musanna/... ./server/events/... ./server/tunnel/... ./cli/...
 
   deploy:
-    needs: [build, test]
+    needs: test
     runs-on: ubuntu-latest
+    concurrency:
+      group: deploy-jprq
+      cancel-in-progress: false
     steps:
-      - name: Checkout k8s-gitops
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
         with:
-          repository: ${{ env.GITOPS_REPO }}
-          token: ${{ secrets.GITOPS_TOKEN }}
+          go-version: '1.22'
 
-      - name: Bump image tags
+      - name: Build server binary
+        run: CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o jprq ./server/
+
+      - name: Deploy to acdn-server
         env:
-          TAG: ${{ needs.build.outputs.tag }}
+          SSH_KEY: ${{ secrets.ACDN_DEPLOY_KEY }}
         run: |
-          set -e
-          IMG="ghcr.io/${{ env.OWNER }}/jprq"
-          if [ -d apps/jprq ]; then
-            grep -rl "$IMG:" apps/jprq | while read -r f; do
-              sed -i -E "s#($IMG):[^\"[:space:]]+#\1:${TAG}#g" "$f"
-            done
-          fi
-
-      - name: Commit & push
-        run: |
-          git config user.name "jprq-ci"
-          git config user.email "ci@tulki.uz"
-          git add -A
-          git commit -m "deploy(jprq): image ${{ needs.build.outputs.tag }}" || echo "no changes"
-          git push
+          set -euo pipefail
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          echo "$DEPLOY_HOST $DEPLOY_HOST_KEY" > ~/.ssh/known_hosts
+          echo "built $(sha256sum jprq | cut -c1-16)"
+          ssh -o BatchMode=yes jprq-deploy@"$DEPLOY_HOST" < jprq

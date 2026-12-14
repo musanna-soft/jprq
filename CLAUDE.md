@@ -127,6 +127,12 @@ Env: `MODERATION_ENABLED`, `SHIRINSOZ_BASE_URL`, `MODERATION_TOKEN_URL`
 (`JPRQ_TLS_CERT` / `JPRQ_TLS_KEY`) are required only when the TLS port ≠ 0.
 `JPRQ_WEBSITE_PORT` (3300) is read in `main.go`, not in `Config`.
 
-Deployment: `Dockerfile` (static binary, `EXPOSE 80 443 4321 3300`) is the
-current target; `jprq.service` is a legacy systemd unit that still references the
-pre-fork GitHub OAuth env and a `jprq-server` path — treat it as stale.
+Deployment: **acdn-server** (79.108.120.78), a plain systemd service — not k8s.
+[`jprq.service`](jprq.service) is the unit installed there; env lives in
+`/etc/jprq/jprq.env` and jprq terminates TLS itself (`JPRQ_PUBLIC_TLS_PORT=443`)
+with a `tulki.uz` + `*.tulki.uz` cert from certbot (Cloudflare DNS-01), copied to
+`/etc/jprq/tls` by a certbot deploy hook. CI (`build-deploy.yml`) builds the
+static binary on push to `master` and pipes it over SSH (secret `ACDN_DEPLOY_KEY`)
+to [`jprq-deploy.sh`](jprq-deploy.sh), a forced-command script that swaps the
+binary, restarts the service and rolls back if `/healthz` fails. The `Dockerfile`
+is no longer used by the deploy.

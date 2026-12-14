@@ -1,22 +1,28 @@
+# jprq tunnel server (tulki.uz) — acdn-server: /etc/systemd/system/jprq.service.
+# 80/443 (TLS jprq'ning o'zida), 4321 (CLI), TCP tunnellar to'g'ridan-to'g'ri — ingress yo'q.
+# Sozlama: /etc/jprq/jprq.env. Sertifikat: certbot deploy hook /etc/jprq/tls ga ko'chiradi.
 [Unit]
-Description=jprq-server
+Description=jprq tunnel server (tulki.uz)
 After=network-online.target
-Wants=network-online.target systemd-networkd-wait-online.service
+Wants=network-online.target
 
 [Service]
-Restart=on-failure
-RestartSec=1s
-
-Environment="GITHUB_CLIENT_ID=<todo-client-id>"
-Environment="GITHUB_CLIENT_SECRET=<todo-client-secret>"
-Environment="JPRQ_DOMAIN=jprq.site"
-Environment="JPRQ_TLS_CERT=/etc/letsencrypt/live/jprq.site/fullchain.pem"
-Environment="JPRQ_TLS_KEY=/etc/letsencrypt/live/jprq.site/privkey.pem"
-
-StandardOutput=append:/var/log/jprq/jprq.log
-StandardError=append:/var/log/jprq/error.log
-
-ExecStart=/root/jprq-server
+User=jprq
+Group=jprq
+EnvironmentFile=/etc/jprq/jprq.env
+ExecStart=/usr/local/bin/jprq
+Restart=always
+RestartSec=2
+AmbientCapabilities=CAP_NET_BIND_SERVICE
+CapabilityBoundingSet=CAP_NET_BIND_SERVICE
+NoNewPrivileges=true
+LimitNOFILE=65536
+# coturn bilan bitta serverda: jprq uni siqib qo'ymasin (k8s'dagi limit bilan bir xil)
+MemoryMax=256M
+CPUQuota=50%
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
 
 [Install]
 WantedBy=multi-user.target
