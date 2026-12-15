@@ -16,7 +16,7 @@ import (
 // FORK PATCH (musanna-soft): website static fayllarini embed qilamiz —
 // jprq-server bitta binar sifatida minimal website handlerlarini
 // (index, config.json, install.sh) ham ishga tushiradi. Auth UI'i
-// alohida frontend (me.musanna.uz) tomonidan ko'rsatiladi.
+// alohida frontend (console.musanna.uz) tomonidan ko'rsatiladi.
 
 //go:embed static/index.html
 var indexHTML string

@@ -1,164 +1,283 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="uz">
 <head>
     <meta charset="UTF-8">
-    <title>Tulki — Tunnel Service</title>
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.22.0/themes/prism-tomorrow.min.css">
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.26.0/prism.min.js"></script>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Tulki — lokal serverni internetga ochish</title>
+    <meta name="description" content="Bitta buyruq bilan lokal serveringizga https manzil oling. HTTP, WebSocket va TCP tunnel, o'z subdomeningiz yoki o'z domeningiz bilan.">
+    <meta name="color-scheme" content="light dark">
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M3 4l8 5h10l8-5-2 14-11 10L5 18z' fill='%23d9541e'/%3E%3Cpath d='M16 28l-6-7 6-3 6 3z' fill='%23fff'/%3E%3C/svg%3E">
     <style>
-        *,
-        *:before,
-        *:after {
-            box-sizing: border-box;
+        :root {
+            --bg: #fbfaf8;
+            --text: #1f1b18;
+            --muted: #6b625b;
+            --line: #e4ded7;
+            --accent: #bf4312;
+            --on-accent: #fff;
+            --code-bg: #201b18;
+            --code-text: #f3ece5;
+            --code-muted: #a3968b;
+            --code-accent: #ff9a66;
+            --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
         }
 
-        pre[class*="language-"] {
-            position: relative;
-            overflow: auto;
-            margin: 5px 0;
-            padding: 1.75rem 0 1.75rem 1rem;
-            border-radius: 10px;
+        @media (prefers-color-scheme: dark) {
+            :root {
+                --bg: #161311;
+                --text: #f0eae4;
+                --muted: #a99e94;
+                --line: #332c27;
+                --accent: #ff8a4f;
+                --on-accent: #1d120c;
+                --code-bg: #221d1a;
+            }
         }
 
-        pre[class*="language-"] button {
-            position: absolute;
-            top: 5px;
-            right: 5px;
-            font-size: 0.9rem;
-            padding: 0.15rem;
-            background-color: #828282;
-            border: ridge 1px #7b7b7c;
-            border-radius: 5px;
-            text-shadow: #c4c4c4 0 0 2px;
+        *, *::before, *::after { box-sizing: border-box; }
+
+        body {
+            margin: 0;
+            background: var(--bg);
+            color: var(--text);
+            font: 1rem/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
         }
 
-        pre[class*="language-"] button:hover {
-            cursor: pointer;
-            background-color: #bcbabb;
+        a { color: var(--accent); text-underline-offset: 3px; }
+        a:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+        .wrap { max-width: 860px; margin: 0 auto; padding: 0 20px; }
+
+        header .wrap {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 16px;
+            padding-top: 20px;
+            padding-bottom: 20px;
         }
 
-        main {
-            display: grid;
-            max-width: 640px;
-            margin: 20px auto;
-            padding: 0 16px;
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol";
-        }
+        .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 1.15rem; color: inherit; text-decoration: none; }
+        .brand svg { width: 28px; height: 28px; }
 
-        h1 {
-            font-size: 1.5rem;
-        }
+        .hero { padding-top: 48px; padding-bottom: 24px; }
+        h1 { font-size: clamp(2rem, 6vw, 3.1rem); line-height: 1.1; letter-spacing: -0.02em; margin: 0 0 16px; max-width: 20ch; text-wrap: balance; }
+        .lead { font-size: 1.15rem; color: var(--muted); max-width: 56ch; margin: 0 0 28px; }
 
-        h3 {
-            margin-bottom: 0;
-        }
+        section { padding: 40px 0; border-top: 1px solid var(--line); }
+        h2 { font-size: 1.5rem; line-height: 1.25; letter-spacing: -0.01em; margin: 0 0 20px; }
+        h3 { font-size: 1.05rem; margin: 0 0 4px; }
+        p { margin: 0 0 12px; max-width: 65ch; }
+        .muted { color: var(--muted); }
 
-        li {
-            margin-top: 12px;
-        }
-
-        a.cta {
+        .btn {
             display: inline-block;
-            margin-top: 8px;
-            padding: 8px 14px;
+            padding: 9px 16px;
             border-radius: 8px;
-            background: #111;
-            color: #fff;
+            background: var(--accent);
+            color: var(--on-accent);
+            font-weight: 600;
             text-decoration: none;
-            font-weight: 500;
+            white-space: nowrap;
+        }
+        .btn:hover { filter: brightness(1.08); }
+
+        .cmd {
+            display: flex;
+            align-items: center;
+            background: var(--code-bg);
+            color: var(--code-text);
+            border-radius: 10px;
+            margin: 8px 0 12px;
+        }
+        .cmd pre { flex: 1; min-width: 0; overflow-x: auto; margin: 0; padding: 14px 16px; }
+        pre, code { font-family: var(--mono); font-size: 0.92rem; }
+        .cmd button {
+            flex: none;
+            margin-right: 8px;
+            padding: 6px 10px;
+            border: 1px solid #54493f;
+            border-radius: 6px;
+            background: transparent;
+            color: var(--code-text);
+            font: inherit;
+            font-size: 0.82rem;
+            cursor: pointer;
+        }
+        .cmd button:hover { background: #3a312b; }
+
+        .term { background: var(--code-bg); color: var(--code-text); border-radius: 12px; padding: 18px 20px; margin: 0; overflow-x: auto; line-height: 1.75; }
+        .term .d { color: var(--code-muted); }
+        .term .a { color: var(--code-accent); }
+
+        ol.steps { list-style: none; counter-reset: step; margin: 0; padding: 0; }
+        ol.steps > li { counter-increment: step; position: relative; padding: 0 0 24px 48px; }
+        ol.steps > li:last-child { padding-bottom: 0; }
+        ol.steps > li::before {
+            content: counter(step);
+            position: absolute;
+            left: 0;
+            top: 0;
+            width: 30px;
+            height: 30px;
+            line-height: 28px;
+            text-align: center;
+            border: 1px solid var(--accent);
+            border-radius: 50%;
+            color: var(--accent);
+            font-weight: 700;
         }
 
-        a.cta:hover {
-            background: #333;
+        .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr)); gap: 24px 28px; }
+        .grid > div { min-width: 0; }
+
+        .scroll { overflow-x: auto; margin: 8px 0 12px; }
+        table { border-collapse: collapse; width: 100%; font-size: 0.95rem; }
+        th, td { text-align: left; padding: 9px 16px 9px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+        td code { white-space: nowrap; }
+        th { color: var(--muted); font-weight: 600; }
+
+        @media (max-width: 560px) {
+            .hero { padding-top: 24px; }
+            pre, code { font-size: 0.8rem; }
+            .term { padding: 14px; }
+            .cmd pre { padding: 13px 12px; }
+            table { font-size: 0.88rem; }
+            th, td { padding-right: 10px; }
         }
+
+        footer { border-top: 1px solid var(--line); padding: 24px 0 40px; color: var(--muted); font-size: 0.92rem; }
     </style>
 </head>
 <body>
 
+<header>
+    <div class="wrap">
+        <a class="brand" href="/">
+            <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M3 4l8 5h10l8-5-2 14-11 10L5 18z" fill="#d9541e"/><path d="M16 28l-6-7 6-3 6 3z" fill="#fff"/></svg>
+            Tulki
+        </a>
+        <a class="btn" href="https://console.musanna.uz/keys?app=jprq">API kalit olish</a>
+    </div>
+</header>
+
 <main>
-    <div style="text-align: center;">
-        <h1>Tulki — lokal serverni internetga ochish</h1>
-        <p>Bepul, ochiq tunnel servisi. Musanna hisobi orqali kiring.</p>
-        <a class="cta" href="https://me.musanna.uz/api-keys">Boshqaruv paneliga kirish</a>
+    <div class="wrap hero">
+        <h1>Lokal serveringizni internetga oching</h1>
+        <p class="lead">Bitta buyruq kompyuteringizda ishlayotgan ilovaga https manzil beradi. Mijozga ko'rsatish, webhook sinash yoki telefondan ochish uchun deploy qilish shart emas.</p>
+        <pre class="term"><span class="d">$</span> jprq http 3000 -s dokon
+
+<span class="d">Status:</span>     Online
+<span class="d">Protocol:</span>   HTTP
+<span class="d">Forwarded:</span>  <span class="a">https://dokon.tulki.uz</span> -&gt; localhost:3000</pre>
     </div>
 
-    <h3>Tulki nima?</h3>
-    <ul>
-        <li>Lokal serverlaringizni internetga ochish uchun bepul, ochiq tunnel xizmati.</li>
-        <li>TCP protokollarini qo'llab-quvvatlaydi: HTTP, SSH va boshqalar.</li>
-    </ul>
+    <div class="wrap">
+        <section id="boshlash">
+            <h2>Boshlash</h2>
+            <ol class="steps">
+                <li>
+                    <h3>jprq'ni o'rnating</h3>
+                    <p class="muted">Linux va macOS:</p>
+                    <div class="cmd"><pre><code>curl -fsSL https://tulki.uz/install.sh | sudo bash</code></pre></div>
+                    <p class="muted">Windows (PowerShell):</p>
+                    <div class="cmd"><pre><code>iwr -useb https://tulki.uz/install.ps1 | iex</code></pre></div>
+                    <p class="muted">Yangilash uchun ham shu buyruqni qayta yuriting.</p>
+                </li>
+                <li>
+                    <h3>API kalit oling</h3>
+                    <p>Musanna hisobingiz bilan kirib, <a href="https://console.musanna.uz/discovery">jprq uchun tarif tanlang</a> (bepuli ham bor), keyin <a href="https://console.musanna.uz/keys?app=jprq">API kalit yarating</a>. Tarif tanlanmagan bo'lsa, kalit ishlamaydi.</p>
+                    <div class="cmd"><pre><code>jprq auth &lt;api-kalit&gt;</code></pre></div>
+                </li>
+                <li>
+                    <h3>Tunnelni oching</h3>
+                    <p>3000 o'rniga ilovangiz ishlayotgan portni yozing.</p>
+                    <div class="cmd"><pre><code>jprq http 3000</code></pre></div>
+                </li>
+            </ol>
+        </section>
 
-    <h3>O'rnatish / yangilash (Linux, macOS)</h3>
-    <pre>$ <code class="language-sh">curl -fsSL https://tulki.uz/install.sh | sudo bash</code></pre>
+        <section id="buyruqlar">
+            <h2>Yana nimalar qila oladi</h2>
+            <div class="grid">
+                <div>
+                    <h3>O'zingiz tanlagan subdomen</h3>
+                    <p class="muted">Manzil dokon.tulki.uz bo'ladi.</p>
+                    <div class="cmd"><pre><code>jprq http 3000 -s dokon</code></pre></div>
+                </div>
+                <div>
+                    <h3>TCP tunnel</h3>
+                    <p class="muted">SSH, ma'lumotlar bazasi va boshqalar uchun.</p>
+                    <div class="cmd"><pre><code>jprq tcp 22</code></pre></div>
+                </div>
+                <div>
+                    <h3>O'zgarmas TCP port</h3>
+                    <p class="muted">33000 dan 33009 gacha, bo'sh bo'lsa.</p>
+                    <div class="cmd"><pre><code>jprq tcp 22 -p 33001</code></pre></div>
+                </div>
+                <div>
+                    <h3>Papkani ulashish</h3>
+                    <p class="muted">Statik fayllar uchun alohida server kerak emas.</p>
+                    <div class="cmd"><pre><code>jprq serve .</code></pre></div>
+                </div>
+                <div>
+                    <h3>So'rovlarni kuzatish</h3>
+                    <p class="muted">Debugger manzili terminalda chiqadi.</p>
+                    <div class="cmd"><pre><code>jprq http 3000 --debug</code></pre></div>
+                </div>
+            </div>
+        </section>
 
-    <h3>O'rnatish / yangilash (Windows)</h3>
-    <p>PowerShell'da:</p>
-    <pre>PS&gt; <code class="language-powershell">iwr -useb https://tulki.uz/install.ps1 | iex</code></pre>
+        <section id="domen">
+            <h2>O'z domeningiz bilan</h2>
+            <p>Tunnel tulki.uz o'rniga o'zingizning domeningizda ochiladi. HTTPS sertifikat avtomatik olinadi va yangilanadi.</p>
+            <div class="cmd"><pre><code>jprq http 3000 --cname app.example.com</code></pre></div>
+            <p>Birinchi marta buyruq ikkita DNS yozuvni tayyor qiymatlari bilan ko'rsatadi. Ularni domeningiz DNS'iga qo'shib, buyruqni qayta yuriting:</p>
+            <div class="scroll">
+                <table>
+                    <thead><tr><th>Turi</th><th>Nomi</th><th>Qiymati</th><th>Nima uchun</th></tr></thead>
+                    <tbody>
+                        <tr><td>TXT</td><td><code>_jprq.app.example.com</code></td><td>terminaldagi kod</td><td>domen sizniki ekani</td></tr>
+                        <tr><td>CNAME</td><td><code>app.example.com</code></td><td><code>tulki.uz</code></td><td>domenni bizga yo'naltirish</td></tr>
+                    </tbody>
+                </table>
+            </div>
+            <p class="muted">Cloudflare'da CNAME yozuvi "DNS only" rejimida bo'lsin.</p>
+        </section>
 
-    <h3>Avtorizatsiya</h3>
-    <p>Avval <a href="https://me.musanna.uz/api-keys" target="_blank">me.musanna.uz/api-keys</a> sahifasidan API kalit yarating, so'ngra:</p>
-    <pre>$ <code class="language-sh">jprq auth &lt;your-auth-token&gt;</code></pre>
-
-    <h3>HTTP tunnel ochish</h3>
-    <p>3000 ni o'zingiz xohlagan port bilan almashtiring</p>
-    <pre>$ <code class="language-sh">jprq http 3000</code></pre>
-
-    <h3>TCP tunnel ochish</h3>
-    <p>Har qanday TCP server uchun (masalan, SSH)</p>
-    <pre>$ <code class="language-sh">jprq tcp 22</code></pre>
-
-    <h3>O'z subdomeningiz bilan</h3>
-    <p>"custom" o'rniga xohlagan subdomeningizni yozing</p>
-    <pre>$ <code class="language-sh">jprq http 3000 -s custom</code></pre>
-
-    <h3>Static fayllarni serve qilish</h3>
-    <p>"." o'rniga xohlagan papkangizni ko'rsating</p>
-    <pre>$ <code class="language-sh">jprq serve .</code></pre>
-
-    <h3>Debug rejimi</h3>
-    <p>Debug dashboard URL'i konsolda chiqadi</p>
-    <pre>$ <code class="language-sh">jprq http 3000 --debug</code></pre>
-
-    <h3>O'z domeningiz orqali</h3>
-    <p>app.example.com o'rniga o'z domeningizni yozing</p>
-    <pre>$ <code class="language-sh">jprq http 3000 --cname app.example.com</code></pre>
-    <p>Birinchi marta buyruq domeningizga qo'shiladigan ikkita DNS yozuvni ko'rsatadi:
-       domen sizniki ekanini tasdiqlovchi <b>TXT</b> va uni bizga yo'naltiruvchi <b>CNAME</b> (yoki A).
-       Ularni qo'shib, buyruqni qayta yuriting. HTTPS sertifikat avtomatik olinadi.<br>
-       Cloudflare'da CNAME yozuvi "DNS only" rejimida bo'lishi kerak.</p>
-
-    <hr style="margin-top: 32px; border: none; border-top: 1px solid #ddd;">
-    <p style="text-align: center; color: #666; font-size: 0.9rem;">
-        Tulki — <a href="https://github.com/azimjohn/jprq" target="_blank" rel="noopener">jprq</a>
-        loyihasining musanna-soft fork'i. Asl muallif —
-        <a href="https://azimjon.com" target="_blank" rel="noopener">Azimjon</a>
-        akaga rahmat.
-    </p>
+        <section id="desktop">
+            <h2>Desktop ilova</h2>
+            <p>Terminalsiz ishlatish uchun. Kalit o'sha, konsoldan olinadi.</p>
+            <p>
+                <a href="https://github.com/musanna-soft/jprq/releases/download/desktop-v0.1.0/jprq-desktop-windows-amd64.exe">Windows</a> &nbsp;·&nbsp;
+                <a href="https://github.com/musanna-soft/jprq/releases/download/desktop-v0.1.0/jprq-desktop-macos.zip">macOS</a> &nbsp;·&nbsp;
+                <a href="https://github.com/musanna-soft/jprq/releases/download/desktop-v0.1.0/jprq-desktop-linux-amd64">Linux</a>
+            </p>
+        </section>
+    </div>
 </main>
 
+<footer>
+    <div class="wrap">
+        Tulki — <a href="https://github.com/azimjohn/jprq" target="_blank" rel="noopener">jprq</a>
+        loyihasining musanna-soft fork'i. Asl muallif —
+        <a href="https://azimjon.com" target="_blank" rel="noopener">Azimjon</a> akaga rahmat.
+    </div>
+</footer>
+
 <script>
-    const copyButtonLabel = "Copy";
-    let blocks = document.querySelectorAll("pre");
-
-    blocks.forEach((block) => {
-        if (navigator.clipboard) {
-            let button = document.createElement("button");
-            button.innerText = copyButtonLabel;
-            block.appendChild(button);
+    if (navigator.clipboard) {
+        document.querySelectorAll(".cmd").forEach((block) => {
+            const button = document.createElement("button");
+            button.type = "button";
+            button.textContent = "Nusxalash";
             button.addEventListener("click", async () => {
-                await copyCode(block, button);
+                await navigator.clipboard.writeText(block.querySelector("code").textContent);
+                button.textContent = "Nusxalandi";
+                setTimeout(() => { button.textContent = "Nusxalash"; }, 1200);
             });
-        }
-    });
-
-    async function copyCode(block, button) {
-        let code = block.querySelector("code");
-        let text = code.innerText;
-        await navigator.clipboard.writeText(text);
-        button.innerText = "Copied";
-        setTimeout(() => {
-            button.innerText = copyButtonLabel;
-        }, 700);
+            block.appendChild(button);
+        });
     }
 </script>
 </body>
