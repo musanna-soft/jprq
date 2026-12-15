@@ -111,11 +111,16 @@ Serve static files using built-in HTTP Server (with v2.2 or higher)
 jprq serve .
 ```
 
-Serve on a different domain using CNAME (with v2.3 or higher)
+Serve on your own domain (with v2.3 or higher)
 
 ```bash
-jprq http 3000 --cname example.com
+jprq http 3000 --cname app.example.com
 ```
+
+The first run prints two DNS records to add: a `TXT` that proves the domain is
+yours and a `CNAME` (or `A`) that points it at the server. Add them and run the
+command again; the HTTPS certificate is issued automatically. On Cloudflare the
+`CNAME` must be "DNS only".
 
 Press Ctrl+C to stop it
 

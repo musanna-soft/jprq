@@ -15,6 +15,7 @@ type Config struct {
 	PublicServerTLSPort uint16 // 0 → TLS server o'chiq (ingress terminate qiladi)
 	TLSCertFile         string
 	TLSKeyFile          string
+	CertCacheDir        string // custom domen sertifikatlari; bo'sh → ular uchun sertifikat olinmaydi
 }
 
 func envPort(name string, def uint16) uint16 {
@@ -40,6 +41,7 @@ func (c *Config) Load() error {
 	c.DomainName = os.Getenv("JPRQ_DOMAIN")
 	c.TLSKeyFile = os.Getenv("JPRQ_TLS_KEY")
 	c.TLSCertFile = os.Getenv("JPRQ_TLS_CERT")
+	c.CertCacheDir = os.Getenv("JPRQ_CERT_CACHE")
 
 	if c.DomainName == "" {
 		return errors.New("jprq domain env is not set")

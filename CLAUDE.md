@@ -89,6 +89,26 @@ understanding the `tunnel-closed`-every-20s symptom they fix.
 **TCP tunnels** may request a fixed public port, but only inside the reserved
 range checked in `jprq.go` (33000–33009) so users can't squat on 22/80/443/4321.
 
+## Custom domains (fork patch)
+
+`--cname app.example.com` (HTTP only) goes through `customdomain.Manager.Prepare`
+(`server/customdomain/`) before the tunnel is registered:
+
+- **Ownership**: `_jprq.<domain>` TXT must equal `Token(user.ID)`. A CNAME alone
+  is not proof — subdomains are first come, first served. `DomainName` and
+  everything under it is refused, otherwise a tunnel could take over the website
+  (and its `install.sh`) or another user's subdomain.
+- **Routing**: the domain must resolve to the same address as `DomainName`, so a
+  Cloudflare-proxied record is refused too.
+- **Certificate**: Let's Encrypt over TLS-ALPN-01 on the public TLS port
+  (`autocert`), cached in `JPRQ_CERT_CACHE`. Only `Prepare` may order one; a
+  visitor's handshake with an unknown SNI just gets the base certificate.
+
+Nothing is stored about who owns a domain — DNS is the source of truth and is
+checked on every tunnel open. The refusal message lists the records to add and is
+the only place the user sees them; the CLI prints it as a format string, so it
+must not contain `%`.
+
 ## Auth (fork patch)
 
 `server/musanna/musanna.go` implements `Authenticator.Authenticate(token)` by
@@ -125,7 +145,8 @@ Env: `MODERATION_ENABLED`, `SHIRINSOZ_BASE_URL`, `MODERATION_TOKEN_URL`
 `server/config/config.go` `Load()`. `JPRQ_DOMAIN` is **required**. `MaxTunnelsPerUser`
 (4) and `MaxConsPerTunnel` (24) are hardcoded, not env. TLS cert/key
 (`JPRQ_TLS_CERT` / `JPRQ_TLS_KEY`) are required only when the TLS port ≠ 0.
-`JPRQ_WEBSITE_PORT` (3300) is read in `main.go`, not in `Config`.
+`JPRQ_CERT_CACHE` is where custom-domain certificates live; empty means none are
+issued. `JPRQ_WEBSITE_PORT` (3300) is read in `main.go`, not in `Config`.
 
 Deployment: **acdn-server** (79.108.120.78), a plain systemd service — not k8s.
 [`jprq.service`](jprq.service) is the unit installed there; env lives in

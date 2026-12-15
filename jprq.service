@@ -1,6 +1,7 @@
 # jprq tunnel server (tulki.uz) — acdn-server: /etc/systemd/system/jprq.service.
 # 80/443 (TLS jprq'ning o'zida), 4321 (CLI), TCP tunnellar to'g'ridan-to'g'ri — ingress yo'q.
 # Sozlama: /etc/jprq/jprq.env. Sertifikat: certbot deploy hook /etc/jprq/tls ga ko'chiradi.
+# Custom domen (--cname) sertifikatlarini jprq o'zi oladi va /var/lib/jprq da saqlaydi.
 [Unit]
 Description=jprq tunnel server (tulki.uz)
 After=network-online.target
@@ -10,6 +11,9 @@ Wants=network-online.target
 User=jprq
 Group=jprq
 EnvironmentFile=/etc/jprq/jprq.env
+Environment=JPRQ_CERT_CACHE=/var/lib/jprq
+StateDirectory=jprq
+StateDirectoryMode=0700
 ExecStart=/usr/local/bin/jprq
 Restart=always
 RestartSec=2

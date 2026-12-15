@@ -34,6 +34,7 @@ func printHelp() {
 	fmt.Println("  tcp   <port> -p <pubport>   Start a TCP tunnel asking for a fixed public port")
 	fmt.Println("  http  <port>                Start an HTTP tunnel on the specified port")
 	fmt.Println("  http  <port> -s <subdomain> Start an HTTP tunnel with a custom subdomain")
+	fmt.Println("  http  <port> -c <domain>    Start an HTTP tunnel on your own domain")
 	fmt.Println("  http  <port> --debug        Debug an HTTP tunnel with Jprq Debugger")
 	fmt.Println("  serve <dir>                 Serve files with built-in Http Server")
 	fmt.Println("  --help                      Show this help message")

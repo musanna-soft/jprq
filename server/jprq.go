@@ -1,6 +1,7 @@
 package main
 
 import (
+	"crypto/tls"
 	"fmt"
 	"io"
 	"net"
@@ -10,6 +11,7 @@ import (
 	"time"
 
 	"github.com/azimjohn/jprq/server/config"
+	"github.com/azimjohn/jprq/server/customdomain"
 	"github.com/azimjohn/jprq/server/events"
 	"github.com/azimjohn/jprq/server/moderation"
 	"github.com/azimjohn/jprq/server/musanna"
@@ -19,6 +21,11 @@ import (
 
 const dateFormat = "2006/01/02 15:04:05"
 
+// customDomains vets a --cname domain for its owner and returns it normalized.
+type customDomains interface {
+	Prepare(domain, ownerID string) (string, error)
+}
+
 type Jprq struct {
 	config          config.Config
 	eventServer     server.TCPServer
@@ -26,6 +33,7 @@ type Jprq struct {
 	publicServerTLS server.TCPServer
 	authenticator   musanna.Authenticator
 	moderation      moderation.Guard
+	customDomains   customDomains
 	mu              sync.RWMutex
 	cnameMap        map[string]string
 	tcpTunnels      map[uint16]tunnel.Tunnel
@@ -51,9 +59,16 @@ func (j *Jprq) Init(conf config.Config, auth musanna.Authenticator, mod moderati
 	// FORK PATCH (musanna-soft): TLS port=0 bo'lsa, TLS server o'chiq
 	// (ingress orqali terminate qilinadi).
 	if conf.PublicServerTLSPort == 0 {
+		j.customDomains = customdomain.New(conf.DomainName, "")
 		return nil
 	}
-	return j.publicServerTLS.InitTLS(conf.PublicServerTLSPort, "jprq_public_server_tls", conf.TLSCertFile, conf.TLSKeyFile)
+	cert, err := tls.LoadX509KeyPair(conf.TLSCertFile, conf.TLSKeyFile)
+	if err != nil {
+		return err
+	}
+	domains := customdomain.New(conf.DomainName, conf.CertCacheDir)
+	j.customDomains = domains
+	return j.publicServerTLS.InitTLS(conf.PublicServerTLSPort, "jprq_public_server_tls", domains.TLSConfig(cert))
 }
 
 func (j *Jprq) Start() {
@@ -90,12 +105,12 @@ func (j *Jprq) servePublicConn(conn net.Conn) error {
 		writeResponse(conn, 200, "OK", "ok")
 		return nil
 	}
+	host = strings.ToLower(host)
 	j.mu.RLock()
 	if tunnelHost, ok := j.cnameMap[host]; ok && tunnelHost != "" {
 		host = tunnelHost
 	}
 	j.mu.RUnlock()
-	host = strings.ToLower(host)
 
 	// FORK PATCH (musanna-soft): bazaviy domen → embedded website.
 	if host == j.config.DomainName || host == "www."+j.config.DomainName {
@@ -193,6 +208,16 @@ func (j *Jprq) serveEventConn(conn net.Conn) error {
 	}
 	if j.moderation.IsProfane(req.Subdomain) {
 		return events.WriteError(framed, "subdomain not allowed: %s, choose another one", req.Subdomain)
+	}
+	// FORK PATCH (musanna-soft): custom domen egasi DNS orqali tekshiriladi va
+	// sertifikat olinadi. Band-emasligini tekshirishdan OLDIN: bu bir daqiqagacha
+	// cho'zilishi mumkin, tekshiruv bilan ro'yxatga yozish orasi esa qisqa qolsin.
+	if req.Protocol == events.HTTP && req.CanonName != "" {
+		domain, err := j.customDomains.Prepare(req.CanonName, user.ID)
+		if err != nil {
+			return events.WriteError(framed, "%s", err.Error())
+		}
+		req.CanonName = domain
 	}
 	hostname := fmt.Sprintf("%s.%s", req.Subdomain, j.config.DomainName)
 	j.mu.Lock()

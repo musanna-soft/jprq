@@ -119,10 +119,13 @@
     <p>Debug dashboard URL'i konsolda chiqadi</p>
     <pre>$ <code class="language-sh">jprq http 3000 --debug</code></pre>
 
-    <h3>O'z domeningiz orqali (CNAME)</h3>
-    <p>example.com o'rniga o'z domeningizni yozing.<br>
-       Domen CNAME yozuvi sizning jprq subdomeningizga ishora qilishi kerak.</p>
-    <pre>$ <code class="language-sh">jprq http 3000 --cname example.com</code></pre>
+    <h3>O'z domeningiz orqali</h3>
+    <p>app.example.com o'rniga o'z domeningizni yozing</p>
+    <pre>$ <code class="language-sh">jprq http 3000 --cname app.example.com</code></pre>
+    <p>Birinchi marta buyruq domeningizga qo'shiladigan ikkita DNS yozuvni ko'rsatadi:
+       domen sizniki ekanini tasdiqlovchi <b>TXT</b> va uni bizga yo'naltiruvchi <b>CNAME</b> (yoki A).
+       Ularni qo'shib, buyruqni qayta yuriting. HTTPS sertifikat avtomatik olinadi.<br>
+       Cloudflare'da CNAME yozuvi "DNS only" rejimida bo'lishi kerak.</p>
 
     <hr style="margin-top: 32px; border: none; border-top: 1px solid #ddd;">
     <p style="text-align: center; color: #666; font-size: 0.9rem;">

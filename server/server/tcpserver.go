@@ -22,13 +22,8 @@ func (s *TCPServer) Init(port uint16, title string) error {
 	return nil
 }
 
-func (s *TCPServer) InitTLS(port uint16, title, certFile, keyFile string) error {
-	cert, err := tls.LoadX509KeyPair(certFile, keyFile)
-	if err != nil {
-		return err
-	}
-	config := tls.Config{Certificates: []tls.Certificate{cert}}
-	ln, err := tls.Listen("tcp", fmt.Sprintf(":%d", port), &config)
+func (s *TCPServer) InitTLS(port uint16, title string, config *tls.Config) error {
+	ln, err := tls.Listen("tcp", fmt.Sprintf(":%d", port), config)
 	if err != nil {
 		return err
 	}
