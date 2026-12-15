@@ -81,12 +81,13 @@ func (u User) HasScope(scope string) bool {
 type Authenticator interface {
 	Authenticate(token string) (User, error)
 
-	// ReportUsage records one opened tunnel against the owner's tariff.
+	// ReportUsage records one opened tunnel against the owner's tariff. reference
+	// says what was opened and from where; the platform keeps it in its audit log.
 	//
 	// Interfeysda, chunki chaqiruvchida (`jprq.go`) faqat shu interfeys bor.
 	// Ilgari bu paket darajasidagi funksiya edi va HECH QAYERDAN chaqirilmasdi:
 	// tunnel ochilar, console'dagi iste'mol esa abadiy nol bo'lib turardi.
-	ReportUsage(token string) error
+	ReportUsage(token, reference string) error
 }
 
 // RequiredScope is what a key must carry to open a tunnel. Without it any
@@ -98,6 +99,10 @@ const RequiredScope = "jprq.tunnel"
 // tariff the key's owner picked, and the window runs from their subscription
 // day — not from the first of the month.
 const Meter = "tunnels"
+
+// maxReference is the platform's limit for a usage reference. A longer one is
+// refused with a 400, which would lose the row and its count against the tariff.
+const maxReference = 128
 
 type musanna struct {
 	baseURL    string
@@ -217,14 +222,18 @@ func (m musanna) Authenticate(token string) (User, error) {
 //
 // Any other failure is reported to the caller as nil: losing a usage row is bad,
 // but taking the whole tunnel server down with the metering endpoint is worse.
-func (m musanna) ReportUsage(apiKey string) error {
-	return reportUsage(m.baseURL, apiKey)
+func (m musanna) ReportUsage(apiKey, reference string) error {
+	return reportUsage(m.baseURL, apiKey, reference)
 }
 
-func reportUsage(baseURL, apiKey string) error {
+func reportUsage(baseURL, apiKey, reference string) error {
+	if len(reference) > maxReference {
+		reference = reference[:maxReference]
+	}
 	payload, err := json.Marshal(map[string]any{
-		"meter":    Meter,
-		"quantity": 1,
+		"meter":       Meter,
+		"quantity":    1,
+		"referenceId": reference,
 	})
 	if err != nil {
 		return nil

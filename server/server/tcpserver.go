@@ -41,7 +41,7 @@ func (s *TCPServer) Start(handler func(conn net.Conn) error) {
 		go func() {
 			err := handler(conn)
 			if err != nil {
-				log.Printf("[%s]: %s\n", s.title, err.Error())
+				log.Printf("[%s] %s: %s\n", s.title, conn.RemoteAddr(), err.Error())
 			}
 		}()
 	}

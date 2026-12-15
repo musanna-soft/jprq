@@ -140,6 +140,18 @@ Env: `MODERATION_ENABLED`, `SHIRINSOZ_BASE_URL`, `MODERATION_TOKEN_URL`
 (default `MUSANNA_BASE_URL` + `/connect/token`), `MODERATION_CLIENT_ID`,
 `MODERATION_CLIENT_SECRET`, `MODERATION_SCOPE` (default `shirinsoz.internal`).
 
+## Logs and the audit trail
+
+Everything goes to stdout → journald (`journalctl -u jprq`): tunnel opened/closed
+with the owner and the CLI's IP, refused requests with the remote address. Traffic
+inside a tunnel is never logged.
+
+Each opening is also written to musanna-platform: `usageReference` (`jprq.go`) puts
+the time, IP and address into the usage row's `referenceId`, and the platform's
+audit log picks the row up (admin → audit, module `billing`). It must stay unique
+per opening and within 128 characters — the platform treats a repeat as a retry
+and refuses a longer one, and either way the tunnel would not be counted.
+
 ## Config / env
 
 `server/config/config.go` `Load()`. `JPRQ_DOMAIN` is **required**. `MaxTunnelsPerUser`

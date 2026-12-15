@@ -20,8 +20,9 @@ import (
 // hech qanday xato ko'rsatmasdi.
 
 type fakeAuth struct {
-	reports   []string
-	reportErr error
+	reports    []string
+	references []string
+	reportErr  error
 }
 
 func (f *fakeAuth) Authenticate(token string) (musanna.User, error) {
@@ -36,8 +37,9 @@ func (f *fakeAuth) Authenticate(token string) (musanna.User, error) {
 	}, nil
 }
 
-func (f *fakeAuth) ReportUsage(token string) error {
+func (f *fakeAuth) ReportUsage(token, reference string) error {
 	f.reports = append(f.reports, token)
+	f.references = append(f.references, reference)
 	return f.reportErr
 }
 
@@ -104,6 +106,38 @@ func TestTunnelOpen_ReportsUsage(t *testing.T) {
 	}
 	if auth.reports[0] != "key-abc" {
 		t.Fatalf("kalit uzatilmadi: %q", auth.reports[0])
+	}
+}
+
+// Audit izi: platformadagi yozuv tunnel qaysi manzilda va qaysi IP'dan ochilganini
+// aytishi, bir xil tunnel qayta ochilganda esa takror deb hisoblanmasligi kerak.
+func TestUsageReference(t *testing.T) {
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ln.Close()
+	conn, err := net.Dial("tcp", ln.Addr().String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+
+	at := time.Date(2026, 12, 15, 10, 20, 30, 123456000, time.UTC)
+	for _, c := range []struct {
+		req  events.TunnelRequested
+		want string
+	}{
+		{events.TunnelRequested{Protocol: events.HTTP}, "2026-12-15T10:20:30.123456Z 127.0.0.1 http demo.test.local"},
+		{events.TunnelRequested{Protocol: events.HTTP, CanonName: "app.example.com"}, "2026-12-15T10:20:30.123456Z 127.0.0.1 http demo.test.local app.example.com"},
+		{events.TunnelRequested{Protocol: events.TCP, PublicPort: 33001}, "2026-12-15T10:20:30.123456Z 127.0.0.1 tcp port:33001"},
+	} {
+		if got := usageReference(at, conn, &c.req, "demo.test.local"); got != c.want {
+			t.Errorf("got %q, want %q", got, c.want)
+		}
+	}
+	if usageReference(at, conn, &events.TunnelRequested{}, "a") == usageReference(at.Add(time.Microsecond), conn, &events.TunnelRequested{}, "a") {
+		t.Error("ikki ochilish bir xil belgi oldi — ikkinchisi hisoblanmay qolardi")
 	}
 }
 

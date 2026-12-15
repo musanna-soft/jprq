@@ -163,6 +163,27 @@ func (j *Jprq) proxyToWebsite(conn net.Conn, buffer []byte) error {
 	return nil
 }
 
+// usageReference describes an opened tunnel for the platform's audit log: when,
+// from which IP, and which address it took. It has to be unique per opening — the
+// platform treats a repeated reference as a retry and does not count it. The
+// custom domain goes last because it is the part that can be cut off.
+func usageReference(at time.Time, conn net.Conn, req *events.TunnelRequested, hostname string) string {
+	address := hostname
+	if req.Protocol == events.TCP {
+		address = fmt.Sprintf("port:%d", req.PublicPort) // 0: assigned later, see the tunnel-opened line
+	}
+	return strings.TrimSpace(fmt.Sprintf("%s %s %s %s %s",
+		at.UTC().Format("2006-01-02T15:04:05.000000Z"), remoteIP(conn), req.Protocol, address, req.CanonName))
+}
+
+func remoteIP(conn net.Conn) string {
+	host, _, err := net.SplitHostPort(conn.RemoteAddr().String())
+	if err != nil {
+		return conn.RemoteAddr().String()
+	}
+	return host
+}
+
 func (j *Jprq) serveEventConn(conn net.Conn) error {
 	defer conn.Close()
 	// Long-lived control channel — without TCP keepalive a stateful NAT
@@ -239,7 +260,7 @@ func (j *Jprq) serveEventConn(conn net.Conn) error {
 	// Chaqiruv butunlay yo'q edi: funksiya yozilgan, lekin hech qayerdan
 	// chaqirilmagan. Tunnel ochilar, console'dagi iste'mol esa nol bo'lib turardi va
 	// tarif chegarasi umuman qo'llanmasdi.
-	if err := j.authenticator.ReportUsage(req.AuthToken); err != nil {
+	if err := j.authenticator.ReportUsage(req.AuthToken, usageReference(time.Now(), conn, req, hostname)); err != nil {
 		return events.WriteError(framed, "%s", err.Error())
 	}
 
@@ -318,7 +339,7 @@ func (j *Jprq) serveEventConn(conn net.Conn) error {
 		return err
 	}
 
-	fmt.Printf("%s [tunnel-opened] %s: %s\n", time.Now().Format(dateFormat), user.Login, tunnelId)
+	fmt.Printf("%s [tunnel-opened] %s: %s %s (%s from %s)\n", time.Now().Format(dateFormat), user.Login, tunnelId, req.CanonName, user.ID, remoteIP(conn))
 
 	// App-level keepalive: in addition to SO_KEEPALIVE, push a Ping every
 	// 10 s so even a NAT that ignores TCP keepalive packets still sees real
