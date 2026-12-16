@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/tls"
 	"errors"
+	"net"
 	"strings"
 	"testing"
 )
@@ -77,6 +78,43 @@ func TestPrepare_ErrorListsRecords(t *testing.T) {
 	for _, want := range []string{"_jprq.app.example.com", Token(owner), "tulki.uz", "1.1.1.1"} {
 		if err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("error should mention %q: %v", want, err)
+		}
+	}
+}
+
+// fakeDNS behaves like a recursive resolver: an NS query for an alias returns the
+// name servers of the alias's target.
+type fakeDNS struct{ ns, cname map[string]string }
+
+func (f fakeDNS) LookupNS(_ context.Context, name string) ([]*net.NS, error) {
+	if target, ok := f.cname[name]; ok {
+		name = target
+	}
+	if host, ok := f.ns[name]; ok {
+		return []*net.NS{{Host: host}}, nil
+	}
+	return nil, errors.New("no such host")
+}
+
+func (f fakeDNS) LookupCNAME(_ context.Context, host string) (string, error) {
+	if target, ok := f.cname[host]; ok {
+		return target, nil
+	}
+	return host, nil
+}
+
+func TestNameServer(t *testing.T) {
+	dns := fakeDNS{
+		ns:    map[string]string{"tulki.uz.": "ns.ours.", "example.com.": "ns.customer.", "sub.example.com.": "ns.delegated."},
+		cname: map[string]string{"app.example.com.": "tulki.uz."},
+	}
+	for name, want := range map[string]string{
+		"_jprq.app.example.com":   "ns.customer.", // CNAME to us, as we tell customers to set it up
+		"_jprq.example.com":       "ns.customer.", // apex, A record
+		"_jprq.a.sub.example.com": "ns.delegated.",
+	} {
+		if got, err := nameServer(context.Background(), dns, name); err != nil || got != want {
+			t.Errorf("nameServer(%s) = %q, %v; want %q", name, got, err, want)
 		}
 	}
 }

@@ -210,19 +210,39 @@ func ecdsaHello(domain string) *tls.ClientHelloInfo {
 // see which records are missing, add them and run it again — a recursive
 // resolver would keep answering "no such record" from its cache for up to hours.
 func lookupTXT(ctx context.Context, name string) ([]string, error) {
+	server, err := nameServer(ctx, net.DefaultResolver, name)
+	if err != nil {
+		return nil, err
+	}
+	resolver := &net.Resolver{
+		PreferGo: true,
+		Dial: func(ctx context.Context, network, _ string) (net.Conn, error) {
+			var d net.Dialer
+			return d.DialContext(ctx, network, net.JoinHostPort(server, "53"))
+		},
+	}
+	return resolver.LookupTXT(ctx, name+".")
+}
+
+type zoneResolver interface {
+	LookupNS(ctx context.Context, name string) ([]*net.NS, error)
+	LookupCNAME(ctx context.Context, host string) (string, error)
+}
+
+// nameServer finds a name server of the zone that holds name. A name that is a
+// CNAME is never a zone of its own, yet asking for its NS follows the alias — and
+// the domain we are checking is normally a CNAME to us, so the answer would be
+// OUR zone's servers, which know nothing about the customer's records.
+func nameServer(ctx context.Context, r zoneResolver, name string) (string, error) {
 	for zone := name; strings.Contains(zone, "."); _, zone, _ = strings.Cut(zone, ".") {
-		servers, err := net.DefaultResolver.LookupNS(ctx, zone+".")
+		servers, err := r.LookupNS(ctx, zone+".")
 		if err != nil || len(servers) == 0 {
 			continue
 		}
-		resolver := &net.Resolver{
-			PreferGo: true,
-			Dial: func(ctx context.Context, network, _ string) (net.Conn, error) {
-				var d net.Dialer
-				return d.DialContext(ctx, network, net.JoinHostPort(servers[0].Host, "53"))
-			},
+		if target, err := r.LookupCNAME(ctx, zone+"."); err == nil && !strings.EqualFold(target, zone+".") {
+			continue
 		}
-		return resolver.LookupTXT(ctx, name+".")
+		return servers[0].Host, nil
 	}
-	return nil, fmt.Errorf("no name servers for %s", name)
+	return "", fmt.Errorf("no name servers for %s", name)
 }
