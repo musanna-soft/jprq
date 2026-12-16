@@ -12,7 +12,7 @@ import (
 	"time"
 )
 
-var version = "2.4"
+var version = "2.5"
 
 type Flags struct {
 	debug      bool

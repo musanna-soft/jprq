@@ -2,7 +2,7 @@
 
 set -e
 
-URL_PREFIX="https://github.com/musanna-soft/jprq/releases/download/v1.4"
+URL_PREFIX="https://github.com/musanna-soft/jprq/releases/download/v1.5"
 INSTALL_DIR=${INSTALL_DIR:-/usr/local/bin}
 
 case "$(uname -sm)" in
