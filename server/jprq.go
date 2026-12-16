@@ -21,6 +21,10 @@ import (
 
 const dateFormat = "2006/01/02 15:04:05"
 
+// headerTimeout bounds how long a visitor's connection may take to send its
+// first request. Browsers open spare connections and leave them idle for a while.
+var headerTimeout = 30 * time.Second
+
 // customDomains vets a --cname domain for its owner and returns it normalized.
 type customDomains interface {
 	Prepare(domain, ownerID string) (string, error)
@@ -93,8 +97,14 @@ func (j *Jprq) Stop() error {
 }
 
 func (j *Jprq) servePublicConn(conn net.Conn) error {
-	conn.SetReadDeadline(time.Now().Add(3 * time.Second))
+	conn.SetReadDeadline(time.Now().Add(headerTimeout))
 	host, buffer, err := parseHost(conn)
+	// Nothing was asked, so nothing may be answered: a browser hands whatever is
+	// waiting on a spare connection to the next request it sends there, and a 400
+	// ended up being the "content" of a script or .wasm file.
+	if err != nil && len(buffer) == 0 {
+		return conn.Close()
+	}
 	if err != nil || host == "" {
 		writeResponse(conn, 400, "Bad Request", "Bad Request")
 		return nil
@@ -331,8 +341,14 @@ func (j *Jprq) serveEventConn(conn net.Conn) error {
 	t.Open()
 	defer t.Close()
 
+	// The CLI prints this as the tunnel's address; on a custom domain that is the one
+	// its owner is looking for.
+	shown := t.Hostname()
+	if req.Protocol == events.HTTP && req.CanonName != "" {
+		shown = req.CanonName
+	}
 	if err := framed.SendControl(events.MsgTunnelOpened, &events.TunnelOpened{
-		Hostname:     t.Hostname(),
+		Hostname:     shown,
 		Protocol:     t.Protocol(),
 		PublicServer: t.PublicServerPort(),
 	}); err != nil {

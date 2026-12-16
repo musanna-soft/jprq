@@ -59,8 +59,12 @@ func TestCustomDomain_RoutesToTunnel(t *testing.T) {
 	auth := &fakeAuth{}
 	j := newTestJprq(auth)
 	j.customDomains = fakeDomains{}
-	if opened := openWithCname(t, j); opened.ErrorMessage != "" {
+	opened := openWithCname(t, j)
+	if opened.ErrorMessage != "" {
 		t.Fatal(opened.ErrorMessage)
+	}
+	if opened.Hostname != "app.example.com" {
+		t.Errorf("the CLI would show %q", opened.Hostname)
 	}
 	if got := publicStatus(t, j, "nobody.example.com"); got != 404 {
 		t.Errorf("unknown host: want 404, got %d", got)

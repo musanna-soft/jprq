@@ -18,6 +18,9 @@ import (
 	"github.com/azimjohn/jprq/server/events"
 )
 
+// writeTimeout is how long a visitor may accept nothing at all before being cut off.
+var writeTimeout = 10 * time.Second
+
 type Tunnel interface {
 	Open()
 	Close()
@@ -102,7 +105,14 @@ func (t *tunnel) DispatchData(streamID uint32, data []byte) error {
 	if c == nil {
 		return fmt.Errorf("stream %d not found", streamID)
 	}
+	// All streams of a tunnel share one event channel, so while this write waits for
+	// a visitor who stopped reading, nobody else on the tunnel gets anything.
+	_ = c.SetWriteDeadline(time.Now().Add(writeTimeout))
 	_, err := c.Write(data)
+	if err != nil {
+		// In the background: closing a TLS connection writes to it once more.
+		go c.Close()
+	}
 	return err
 }
 
